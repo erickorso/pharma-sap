@@ -1,4 +1,5 @@
 import asyncio
+import ssl
 from uuid import uuid4
 from uuid import UUID
 
@@ -9,12 +10,17 @@ from app.config import REDIS_URL, SAP_MAX_RETRIES, SAP_RETRY_BASE
 from app.services.outbox import _audit, _attempt, _fail
 
 celery_app = Celery("pharma", broker=REDIS_URL, backend=REDIS_URL)
-celery_app.conf.update(
-    task_acks_late=True,
-    task_reject_on_worker_lost=True,
-    broker_connection_retry_on_startup=True,
-    broker_connection_timeout=2,
-)
+_celery_conf = {
+    "task_acks_late": True,
+    "task_reject_on_worker_lost": True,
+    "broker_connection_retry_on_startup": True,
+    "broker_connection_timeout": 2,
+}
+if REDIS_URL.startswith("rediss://"):
+    _ssl = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
+    _celery_conf["broker_use_ssl"] = _ssl
+    _celery_conf["redis_backend_use_ssl"] = _ssl
+celery_app.conf.update(_celery_conf)
 
 
 async def _run_once(outbox_id: UUID) -> None:

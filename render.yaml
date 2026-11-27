@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: pharma-sap
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SAP_BASE_URL
+        value: http://127.0.0.1:8080/salesordermanagement/v3
+      - key: SAP_MOCK_TOKEN
+        value: Bearer mock-enterprise-jwt-token
