@@ -1,0 +1,21 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/salesordermanagement/v3/orders"
+  },
+  "response": {
+    "status": 202,
+    "fixedDelayMilliseconds": 2500,
+    "headers": {
+      "Content-Type": "application/json",
+      "Location": "/orders/{{request.id}}",
+      "centralorder-api-version": "3.1.8"
+    },
+    "jsonBody": {
+      "id": "{{request.id}}",
+      "displayId": 30696011911401472
+    },
+    "transformers": ["response-template"]
+  }
+}

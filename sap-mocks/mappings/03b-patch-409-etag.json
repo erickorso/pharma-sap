@@ -1,0 +1,26 @@
+{
+  "priority": 3,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/salesordermanagement/v3/orders/[0-9a-fA-F-]{36}",
+    "headers": {
+      "If-Match": {
+        "doesNotMatch": "^W/\"1\"$"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/json",
+      "ETag": "W/\"1\""
+    },
+    "jsonBody": {
+      "error": {
+        "code": "0100-000",
+        "message": "The order version in the request differs from the version available in SAP Order Management foundation.",
+        "status": 409
+      }
+    }
+  }
+}

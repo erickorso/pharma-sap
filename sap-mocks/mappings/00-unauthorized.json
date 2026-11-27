@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "ANY",
+    "urlPathPattern": "/salesordermanagement/v3/.*",
+    "headers": {
+      "Authorization": {
+        "absent": true
+      }
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "text/plain"
+    },
+    "body": "Invalid JWT"
+  }
+}

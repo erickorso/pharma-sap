@@ -1,0 +1,91 @@
+services:
+  db:
+    image: postgres:16
+    container_name: pharma_db
+    environment:
+      POSTGRES_USER: pharma
+      POSTGRES_PASSWORD: pharma123
+      POSTGRES_DB: pharma_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pharma_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharma -d pharma_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: pharma_redis
+    ports:
+      - "6379:6379"
+
+  sap-mock:
+    build:
+      context: ./sap-mocks
+    image: pharma-sap-mock:0.1.0
+    container_name: sap_mock_v3
+    ports:
+      - "8080:8080"
+    command: ["--global-response-templating", "--verbose"]
+
+  backend:
+    build: ./backend
+    container_name: pharma_api
+    environment: &app-env
+      DATABASE_URL: postgresql+asyncpg://pharma:pharma123@db:5432/pharma_db
+      REDIS_URL: redis://redis:6379/0
+      SAP_BASE_URL: http://sap-mock:8080/salesordermanagement/v3
+      SAP_MOCK_TOKEN: Bearer mock-enterprise-jwt-token
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      sap-mock:
+        condition: service_started
+
+  backend-2:
+    build: ./backend
+    container_name: pharma_api_2
+    environment: *app-env
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      sap-mock:
+        condition: service_started
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: pharma_gateway
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - backend-2
+
+  worker:
+    build: ./backend
+    container_name: pharma_worker
+    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=4
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      sap-mock:
+        condition: service_started
+
+volumes:
+  pharma_pg:

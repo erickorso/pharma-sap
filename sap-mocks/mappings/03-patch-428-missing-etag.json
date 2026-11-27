@@ -1,0 +1,25 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/salesordermanagement/v3/orders/[0-9a-fA-F-]{36}",
+    "headers": {
+      "If-Match": {
+        "absent": true
+      }
+    }
+  },
+  "response": {
+    "status": 428,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "error": {
+        "code": "1001-003",
+        "message": "This request is missing a required header. Make sure that the 'If-Match' header is present, and that it uses the ETag header value received in the 'orders/{id}' (GET operation) response as the value for the 'If-Match' header.",
+        "status": 428
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "POST",
+    "urlPath": "/salesordermanagement/v3/orders",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.businessObjectId =~ /^FAIL-.*/)]"
+      }
+    ]
+  },
+  "response": {
+    "status": 503,
+    "fixedDelayMilliseconds": 1000,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "error": {
+        "code": "1000-011",
+        "message": "SAP Order Management backend temporarily unavailable.",
+        "status": 503
+      }
+    }
+  }
+}

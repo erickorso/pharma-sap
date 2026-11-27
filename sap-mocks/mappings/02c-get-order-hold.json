@@ -1,0 +1,33 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/salesordermanagement/v3/orders/[0-9a-fA-F-]{36}",
+    "headers": {
+      "X-Mock-Scenario": {
+        "equalTo": "hold"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "fixedDelayMilliseconds": 400,
+    "headers": {
+      "Content-Type": "application/json",
+      "ETag": "W/\"1\"",
+      "centralorder-api-version": "3.1.8"
+    },
+    "jsonBody": {
+      "id": "{{request.pathSegments.[3]}}",
+      "version": 1,
+      "displayId": 30696011911401472,
+      "status": "TRANSFER_ON_HOLD",
+      "market": {
+        "marketId": "ES01",
+        "currency": "EUR",
+        "priceType": "NET"
+      }
+    },
+    "transformers": ["response-template"]
+  }
+}

@@ -1,0 +1,692 @@
+{
+  "info": {
+    "_postman_id": "7c4e1a20-8f3b-4d6e-9a11-0b2c3d4e5f60",
+    "name": "Pharma SAP",
+    "description": "Servicios testeables del lab. Añadir aquí cada endpoint nuevo.\n\n- Pharma API en {{baseUrl}} (Nginx, puerto 80). Sin auth.\n- Mock SAP en {{sapBaseUrl}} (:8080). Bearer {{sapToken}} a nivel de colección; el caso 401 lo anula con noauth.\n- POST /orders genera Idempotency-Key y guarda order_id. El 202 de SAP guarda sap_order_id.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost",
+      "type": "string",
+      "description": "Pharma API."
+    },
+    {
+      "key": "sapBaseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "WireMock SAP. El path /salesordermanagement/v3 va en cada request."
+    },
+    {
+      "key": "sapToken",
+      "value": "mock-enterprise-jwt-token",
+      "type": "string",
+      "description": "Token del mock, sin el prefijo Bearer."
+    },
+    {
+      "key": "idempotency_key",
+      "value": "ord-postman-001",
+      "type": "string",
+      "description": "La rellena el pre-request de POST /orders."
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string",
+      "description": "La rellena el test de POST /orders."
+    },
+    {
+      "key": "sap_order_id",
+      "value": "15242b11-f982-4e88-ae02-998d820f4e0d",
+      "type": "string",
+      "description": "UUID de ejemplo. El POST 202 del mock lo sustituye."
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{sapToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "pharma-api",
+      "description": "7 endpoints de la API propia. Auth anulada: esta API no usa Bearer.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "GET — Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Sobre {success, data.status=ok, meta}."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — Crear pedido",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const key = 'ord-' + pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 12);",
+                  "pm.collectionVariables.set('idempotency_key', key);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.order_id) {",
+                  "    pm.collectionVariables.set('order_id', body.data.order_id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "X-Actor",
+                "value": "postman"
+              },
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_cuid\": \"b9a23ee0-238d-43e9-aa64-666ad1111111\",\n  \"product_sku\": \"PARA-500\",\n  \"quantity\": \"2.00\",\n  \"market_id\": \"ES01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "202 CREATION_PENDING. Genera Idempotency-Key y guarda order_id."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — Replay misma key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_cuid\": \"b9a23ee0-238d-43e9-aa64-666ad1111111\",\n  \"product_sku\": \"PARA-500\",\n  \"quantity\": \"2.00\",\n  \"market_id\": \"ES01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Misma key y mismo cuerpo. PROCESSING devuelve 409. COMPLETED devuelve 202 con Idempotency-Status: replayed."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — Otro cuerpo 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_cuid\": \"b9a23ee0-238d-43e9-aa64-666ad1111111\",\n  \"product_sku\": \"IBU-400\",\n  \"quantity\": \"1.00\",\n  \"market_id\": \"ES01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Misma key, cuerpo distinto. 409."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — Sin key 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_cuid\": \"b9a23ee0-238d-43e9-aa64-666ad1111111\",\n  \"product_sku\": \"PARA-500\",\n  \"quantity\": \"2.00\",\n  \"market_id\": \"ES01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sin Idempotency-Key. 422, code 1000-VAL, application/problem+json."
+          },
+          "response": []
+        },
+        {
+          "name": "GET — Pedido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{order_id}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{order_id}}"]
+            },
+            "description": "Estado vivo. Tras el worker: TRANSFER_SUCCESSFUL, sap_order_id y etag."
+          },
+          "response": []
+        },
+        {
+          "name": "GET — Pedido 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/00000000-0000-4000-8000-000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "00000000-0000-4000-8000-000000000000"]
+            },
+            "description": "404, code 1000-404, application/problem+json."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — Sin If-Match 428",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{order_id}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "428, code 1001-428, application/problem+json. El pedido tiene que existir."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — ETag obsoleto 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "W/\"9\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{order_id}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "409, code 1001-409. If-Match distinto del etag guardado. No llama a SAP."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — ETag actual 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "W/\"1\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{order_id}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": \"3.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "200 y ETag W/\"2\". El pedido ya tiene que estar en TRANSFER_SUCCESSFUL con etag W/\"1\" (worker o relay). Reimportar la colección después de este cambio."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "sap-mock",
+      "description": "10 casos del mock. Heredan el Bearer de la colección. Accept-Encoding identity para que el ETag no lleve --gzip.",
+      "item": [
+        {
+          "name": "POST — Sin token 401",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessObjectId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "401 text/plain Invalid JWT."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — Crear orden 202",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 202) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.id) {",
+                  "    pm.collectionVariables.set('sap_order_id', body.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Encoding",
+                "value": "identity"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessObjectId\": \"ord-1\",\n  \"market\": {\n    \"marketId\": \"ES01\"\n  },\n  \"customer\": {\n    \"cuid\": \"b9a23ee0-238d-43e9-aa64-666ad1111111\"\n  },\n  \"orderItems\": [\n    {\n      \"lineNumber\": 1,\n      \"referenceId\": \"item1\",\n      \"itemType\": \"PHYSICAL\",\n      \"product\": {\n        \"externalSystemReference\": {\n          \"externalSystemId\": \"PHARMA\",\n          \"externalId\": \"PARA-500\"\n        }\n      },\n      \"quantity\": {\n        \"value\": 2,\n        \"unit\": \"EA\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "202, delay ~2,5 s. Location /orders/{id} coincide con body.id. Guarda sap_order_id."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — FAIL 503",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessObjectId\": \"FAIL-001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "503, code 1000-011, delay 1 s."
+          },
+          "response": []
+        },
+        {
+          "name": "POST — BAD 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessObjectId\": \"BAD-001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "400 de contrato. El worker no reintenta."
+          },
+          "response": []
+        },
+        {
+          "name": "GET — IN_TRANSFER",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Encoding",
+                "value": "identity"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "description": "200 IN_TRANSFER. ETag W/\"1\"."
+          },
+          "response": []
+        },
+        {
+          "name": "GET — Poll 2",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Encoding",
+                "value": "identity"
+              },
+              {
+                "key": "X-Poll-Attempt",
+                "value": "2"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "description": "200 TRANSFER_SUCCESSFUL. ETag W/\"1\"."
+          },
+          "response": []
+        },
+        {
+          "name": "GET — Hold",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Encoding",
+                "value": "identity"
+              },
+              {
+                "key": "X-Poll-Attempt",
+                "value": "2"
+              },
+              {
+                "key": "X-Mock-Scenario",
+                "value": "hold"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "description": "200 TRANSFER_ON_HOLD. hold gana al poll terminal."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — Sin ETag 428",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "428, code 1001-003."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — ETag malo 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "W/\"9\""
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "409, code 0100-000. If-Match tiene que ser exactamente W/\"1\"."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH — ETag ok 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "W/\"1\""
+              }
+            ],
+            "url": {
+              "raw": "{{sapBaseUrl}}/salesordermanagement/v3/orders/{{sap_order_id}}",
+              "host": ["{{sapBaseUrl}}"],
+              "path": ["salesordermanagement", "v3", "orders", "{{sap_order_id}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "200. ETag de respuesta W/\"2\"."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

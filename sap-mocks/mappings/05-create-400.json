@@ -1,0 +1,25 @@
+{
+  "priority": 2,
+  "request": {
+    "method": "POST",
+    "urlPath": "/salesordermanagement/v3/orders",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.businessObjectId =~ /^BAD-.*/)]"
+      }
+    ]
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "error": {
+        "code": "1001-001",
+        "message": "Your input data is not valid or not in a consistent format.",
+        "status": 400
+      }
+    }
+  }
+}
