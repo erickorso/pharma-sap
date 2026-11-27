@@ -6,6 +6,7 @@ os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+asyncpg://pharma:pharma123@localhost:5432/pharma_db",
 )
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("SAP_BASE_URL", "http://localhost:8080/salesordermanagement/v3")
 os.environ.setdefault("SAP_MOCK_TOKEN", "Bearer mock-enterprise-jwt-token")
 

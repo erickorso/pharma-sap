@@ -6,6 +6,7 @@ os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+asyncpg://pharma:pharma123@localhost:5432/pharma_db",
 )
+os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient

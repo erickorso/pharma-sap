@@ -1,5 +1,27 @@
 import os
+from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+
+def _load_dotenv() -> None:
+    roots = (Path(__file__).resolve().parents[2], Path(__file__).resolve().parents[1])
+    for root in roots:
+        path = root / ".env"
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            key, value = stripped.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def required_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is required. There is no localhost fallback.")
+    return value
 
 
 def normalize_database_url(url: str) -> str:
@@ -19,16 +41,12 @@ def normalize_database_url(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
-DATABASE_URL = normalize_database_url(
-    os.getenv(
-        "DATABASE_URL",
-        "postgresql+asyncpg://pharma:pharma123@localhost:5432/pharma_db",
-    )
-)
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+_load_dotenv()
+DATABASE_URL = normalize_database_url(required_env("DATABASE_URL"))
+REDIS_URL = required_env("REDIS_URL")
 SAP_BASE_URL = os.getenv(
     "SAP_BASE_URL",
-    "http://localhost:8080/salesordermanagement/v3",
+    "http://127.0.0.1:8080/salesordermanagement/v3",
 )
 SAP_MAX_RETRIES = int(os.getenv("SAP_MAX_RETRIES", "3"))
 SAP_RETRY_BASE = float(os.getenv("SAP_RETRY_BASE", "2"))
