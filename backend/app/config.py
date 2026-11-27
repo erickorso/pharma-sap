@@ -6,15 +6,20 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 def _load_dotenv() -> None:
     roots = (Path(__file__).resolve().parents[2], Path(__file__).resolve().parents[1])
     for root in roots:
-        path = root / ".env"
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
+        for name in (".env", ".env.local"):
+            path = root / name
+            if not path.is_file():
                 continue
-            key, value = stripped.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+            _apply_env_file(path)
+
+
+def _apply_env_file(path: Path) -> None:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, value = stripped.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 def required_env(name: str) -> str:
@@ -50,6 +55,12 @@ SAP_BASE_URL = os.getenv(
 )
 SAP_MAX_RETRIES = int(os.getenv("SAP_MAX_RETRIES", "3"))
 SAP_RETRY_BASE = float(os.getenv("SAP_RETRY_BASE", "2"))
+
+
+def engine_connect_args(url: str) -> dict[str, int]:
+    if "-pooler" in url:
+        return {"statement_cache_size": 0}
+    return {}
 
 
 def sap_authorization() -> str:

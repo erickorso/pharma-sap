@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from app.adapters.sap_adapter import SAPAdapter, SAPTransientError, SAPValidationError
-from app.config import DATABASE_URL, SAP_MAX_RETRIES, SAP_RETRY_BASE
+from app.config import DATABASE_URL, SAP_MAX_RETRIES, SAP_RETRY_BASE, engine_connect_args
 from app.idempotency_cache import remember
 from app.models.models import AuditLog, IdempotencyRecord, OrderOutbox, PharmaOrder, utcnow
 
@@ -23,7 +23,11 @@ _ALLOWED = {
 
 
 def _session_factory() -> tuple[object, async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(DATABASE_URL, poolclass=NullPool)
+    engine = create_async_engine(
+        DATABASE_URL,
+        poolclass=NullPool,
+        connect_args=engine_connect_args(DATABASE_URL),
+    )
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
