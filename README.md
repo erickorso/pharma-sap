@@ -94,6 +94,32 @@ flowchart LR
 | **Correlation** | `X-Correlation-ID` is born in middleware. The same id is in the header, in `meta`, and in the log. |
 | **Mock** | URL shaped like the real host. Missing `Authorization` → `401 Invalid JWT`. `FAIL-*` → `503`. `BAD-*` → `400`. A real tenant is a change of `SAP_BASE_URL` and the token. |
 
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant E as Edge
+  participant R as Redis
+  participant P as Postgres
+  participant W as Celery
+  participant S as WireMock
+  C->>E: POST /orders + Idempotency-Key
+  E->>R: SETNX idempo:{key}
+  alt key already held
+    R-->>C: 409 PROCESSING, or 202 replay
+  else new key
+    E->>P: order + idempotency PROCESSING + outbox
+    P-->>C: 202
+    W->>P: claim outbox
+    W->>S: POST /orders
+    S-->>W: 202 id
+    W->>S: GET until TRANSFER_SUCCESSFUL
+    W->>P: sap_order_id, ETag, COMPLETED
+    W->>R: close the key
+  end
+```
+
+Redis down skips the fast path. The unique row in Postgres is still the guarantee. `503`, `500` and timeouts retry at 2 s, 4 s, 8 s. A `400` (`BAD-*`) becomes `TRANSFER_FAILED` with no retry.
+
 ---
 
 ## Two topologies
@@ -110,9 +136,11 @@ The load lab and the public server are different drawings. The contract is the s
 | Redis | `localhost:6379` | `REDIS_URL` (Upstash, `rediss://`) |
 | Image | `backend/Dockerfile` per service | `Dockerfile` + `start.sh` |
 
-`start.sh` starts uvicorn, waits until the mock answers, then starts Celery. The mock has no public port.
+`start.sh` starts uvicorn on `$PORT` first, then binds WireMock to `127.0.0.1:8080`, waits until the mock answers, and starts Celery. The mock has no public port. That boot order is on `main` (`94645db`). A push to `main` deploys on its own (`render.yaml`).
 
-A push to `main` deploys on its own (`render.yaml`). The free plan sleeps the service: the first request after idle pays the cold start.
+### Free tier, on purpose
+
+Render free and Neon free suspend after about 15 minutes without traffic. The next request waits while the container and the database wake. That wait is the price of a zero-cost deploy. This repo stays on the free plan: no keep-alive ping. Render's free allowance is 750 hours a month, and a ping every 10 minutes would spend those hours while the link sits idle. The first hit after a share can take tens of seconds. After the wake-up, the HTTP contract matches local.
 
 ```mermaid
 flowchart TB
@@ -132,6 +160,23 @@ flowchart TB
   end
 ```
 
+## Load, measured locally
+
+1,000 users, 25 s, one `Idempotency-Key`, through Nginx to two FastAPI processes. The `409` is answered from Redis. Postgres kept a single row.
+
+| | One uvicorn | Nginx + 2 APIs |
+|---|---|---|
+| Requests | 6,944 | 33,364 |
+| RPS | 283 | 1,343 |
+| Median | 2.5 s | 190 ms |
+| P95 | 7 s | 400 ms |
+| P99 | 10 s | 5.8 s |
+| Outcome | 1×202, 6,943×409 | 1×202, 33,270×409 |
+| Postgres rows | 1 | 1 |
+| Failures | 0 | 93×`502` (0.28%, Nginx lost the upstream) |
+
+The cloud column is a different machine. Render free is one process, Neon and Upstash are remote, and the 1,000-user burst was not repeated there. On Live the contract matched local for `/health`, `422`, `404`, `POST` `202` and `409` while `PROCESSING`.
+
 ---
 
 ## API
@@ -148,6 +193,46 @@ flowchart TB
 | Unhandled | 500 | `1000-500` (no stack) |
 
 `PATCH /orders/{id}` forwards to SAP only when `If-Match` equals the stored etag (`W/"1"` → `W/"2"`).
+
+### Try the cycle
+
+`POST` of `BAD-*` and `FAIL-*` still returns `202`. The failure shows up on the order after the worker runs (`BAD-*` about 1 s, `FAIL-*` about 18 s, three retries). `PATCH` needs the etag the worker stored, so poll `GET` first. Same commands against `https://pharma-sap.onrender.com`; the first call after idle waits on the free-tier wake-up.
+
+```bash
+BASE=http://localhost
+KEY="ord-$(date +%s)"
+BODY='{"customer_cuid":"b9a23ee0-238d-43e9-aa64-666ad1111111","product_sku":"PARA-500","quantity":"2.00","market_id":"ES01"}'
+
+curl -sS -D - -o /tmp/order.json -X POST "$BASE/orders" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: $KEY" -d "$BODY"
+
+curl -sS -D - -o /dev/null -X POST "$BASE/orders" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: $KEY" -d "$BODY"
+
+ORDER=$(jq -r .data.order_id /tmp/order.json)
+ETAG=null
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  ETAG=$(curl -sS "$BASE/orders/$ORDER" | jq -r .data.etag)
+  [ "$ETAG" != "null" ] && break
+  sleep 1
+done
+
+curl -sS -D - -o /dev/null -X PATCH "$BASE/orders/$ORDER" \
+  -H "Content-Type: application/json" -d '{"quantity":"3.00"}'
+
+curl -sS -D - -o /dev/null -X PATCH "$BASE/orders/$ORDER" \
+  -H "Content-Type: application/json" -H "If-Match: W/\"9\"" -d '{"quantity":"3.00"}'
+
+curl -sS -D - -X PATCH "$BASE/orders/$ORDER" \
+  -H "Content-Type: application/json" -H "If-Match: $ETAG" -d '{"quantity":"3.00"}'
+
+curl -sS -D - -o /dev/null -X POST "$BASE/orders" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: BAD-$KEY" -d "$BODY"
+curl -sS -D - -o /dev/null -X POST "$BASE/orders" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: FAIL-$KEY" -d "$BODY"
+```
+
+Expected, in order: `202`, `409`, then `428`, `409`, `200` with `ETag: W/"2"`. The last two posts are `202`. In PowerShell the `If-Match` quotes get stripped; pass that header from a curl config file.
 
 ---
 
