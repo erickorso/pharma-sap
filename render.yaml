@@ -15,3 +15,7 @@ services:
         value: http://127.0.0.1:8080/salesordermanagement/v3
       - key: SAP_MOCK_TOKEN
         value: Bearer mock-enterprise-jwt-token
+      - key: CORS_ORIGINS
+        value: https://pharma-sap.pages.dev
+      - key: JWT_SECRET
+        sync: false

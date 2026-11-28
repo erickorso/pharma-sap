@@ -7,11 +7,13 @@ os.environ.setdefault(
     "postgresql+asyncpg://pharma:pharma123@localhost:5432/pharma_db",
 )
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+os.environ.setdefault("JWT_SECRET", "pharma-lab-jwt-secret-change-me-32")
 
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, text
 
+from app.auth import issue_token
 from app.database import AsyncSessionLocal, engine, init_models
 from app.idempotency_cache import remember
 from app.main import app
@@ -27,8 +29,15 @@ BODY = {
 }
 
 
+def _auth() -> dict[str, str]:
+    token = issue_token("operador@pharma.com", "OPERATOR")
+    return {"Authorization": f"Bearer {token}"}
+
+
 def _client() -> TestClient:
-    return TestClient(app)
+    client = TestClient(app)
+    client.headers.update(_auth())
+    return client
 
 
 def test_create_then_conflict_and_get() -> None:
@@ -63,6 +72,19 @@ def test_create_then_conflict_and_get() -> None:
         assert missing.headers["content-type"].startswith("application/problem+json")
 
 
+def test_orders_require_bearer() -> None:
+    with TestClient(app) as client:
+        denied = client.post("/orders", headers={"Idempotency-Key": "no-token"}, json=BODY)
+        assert denied.status_code == 401
+        assert denied.json()["error"]["code"] == "1000-401"
+        logged = client.post(
+            "/auth/token",
+            json={"username": "auditor@pharma.com", "password": "pharma123"},
+        )
+        assert logged.status_code == 200
+        assert logged.json()["data"]["role"] == "AUDITOR"
+
+
 def test_missing_key_is_422() -> None:
     with _client() as client:
         response = client.post("/orders", json=BODY)
@@ -76,7 +98,7 @@ def test_replay_after_completed() -> None:
         await init_models()
         key = f"ord-{uuid4()}"
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
             created = await client.post("/orders", headers={"Idempotency-Key": key}, json=BODY)
             assert created.status_code == 202, created.text
             order_id = created.json()["data"]["order_id"]

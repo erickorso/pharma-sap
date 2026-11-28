@@ -236,6 +236,18 @@ Expected, in order: `202`, `409`, then `428`, `409`, `200` with `ETag: W/"2"`. T
 
 ---
 
+## Web
+
+Static console on Cloudflare Pages. A lab bearer token, kept in `localStorage`, gates `/orders`. `/health` stays open. React Query owns the idempotency key, the order poll and the health check. Dev traffic goes through the Vite proxy to `http://localhost`, so the browser stays same-origin. The production build calls `https://pharma-sap.onrender.com`. Render allows `https://pharma-sap.pages.dev` and its preview hosts.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Pages project: root `frontend`, build `npm run build`, output `dist`. Hashed files in `/assets` cache for a year. `index.html` is revalidated. Cloudflare compresses with Brotli on the free plan.
+
 ## Run
 
 ```bash

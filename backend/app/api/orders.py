@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import require_user
 from app.core.responses import correlation_id_from, ok
 from app.database import get_db
 from app.schemas.orders import OrderCreate, OrderPatch
@@ -27,13 +28,13 @@ async def post_order(
             pattern=r"^[A-Za-z0-9._:-]+$",
         ),
     ],
-    actor: Annotated[str, Header(alias="X-Actor")] = "api",
+    user: Annotated[dict[str, str], Depends(require_user)],
 ) -> JSONResponse:
     outcome = await create_order(
         session,
         key=idempotency_key,
         body=body,
-        actor=actor[:100] or "api",
+        actor=user["username"][:100],
     )
     headers = {"Idempotency-Status": "replayed"} if outcome.replayed else None
     return ok(
@@ -49,6 +50,7 @@ async def read_order(
     request: Request,
     order_id: UUID,
     session: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[dict[str, str], Depends(require_user)],
 ) -> JSONResponse:
     order = await get_order(session, order_id)
     return ok(request, order.model_dump(mode="json"))
@@ -60,15 +62,15 @@ async def update_order(
     order_id: UUID,
     body: OrderPatch,
     session: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[dict[str, str], Depends(require_user)],
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
-    actor: Annotated[str, Header(alias="X-Actor")] = "api",
 ) -> JSONResponse:
     order = await patch_order(
         session,
         order_id=order_id,
         if_match=if_match,
         body=body,
-        actor=actor[:100] or "api",
+        actor=user["username"][:100],
         correlation_id=correlation_id_from(request),
     )
     return ok(

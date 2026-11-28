@@ -39,6 +39,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       SAP_BASE_URL: http://sap-mock:8080/salesordermanagement/v3
       SAP_MOCK_TOKEN: Bearer mock-enterprise-jwt-token
+      JWT_SECRET: pharma-lab-jwt-secret-change-me-32
     expose:
       - "8000"
     depends_on:

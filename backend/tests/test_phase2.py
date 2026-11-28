@@ -9,14 +9,21 @@ os.environ.setdefault(
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("SAP_BASE_URL", "http://localhost:8080/salesordermanagement/v3")
 os.environ.setdefault("SAP_MOCK_TOKEN", "Bearer mock-enterprise-jwt-token")
+os.environ.setdefault("JWT_SECRET", "pharma-lab-jwt-secret-change-me-32")
 
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from app.auth import issue_token
 from app.database import AsyncSessionLocal, engine, init_models
 from app.main import app
 from app.models.models import AuditLog, IdempotencyRecord, OrderOutbox
 from app.services.outbox import deliver_outbox
+
+def _auth() -> dict[str, str]:
+    token = issue_token("operador@pharma.com", "OPERATOR")
+    return {"Authorization": f"Bearer {token}"}
+
 
 BODY = {
     "customer_cuid": "b9a23ee0-238d-43e9-aa64-666ad1111111",
@@ -30,7 +37,7 @@ async def _post_and_deliver(key: str) -> tuple[str, UUID]:
     await engine.dispose()
     await init_models()
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
         created = await client.post("/orders", headers={"Idempotency-Key": key}, json=BODY)
         assert created.status_code == 202, created.text
         order_id = UUID(created.json()["data"]["order_id"])
@@ -47,7 +54,7 @@ def test_success_reaches_sap_and_keeps_replay() -> None:
         key = f"ok-{uuid4()}"
         order_id, _outbox_id = await _post_and_deliver(key)
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
             fetched = await client.get(f"/orders/{order_id}")
             assert fetched.status_code == 200, fetched.text
             data = fetched.json()["data"]
@@ -68,7 +75,7 @@ def test_fail_prefix_retries_then_marks_failed() -> None:
         key = f"FAIL-{uuid4()}"
         order_id, _outbox_id = await _post_and_deliver(key)
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
             fetched = await client.get(f"/orders/{order_id}")
             assert fetched.json()["data"]["status"] == "TRANSFER_FAILED"
         async with AsyncSessionLocal() as session:
@@ -93,7 +100,7 @@ def test_bad_prefix_does_not_retry() -> None:
         key = f"BAD-{uuid4()}"
         order_id, _outbox_id = await _post_and_deliver(key)
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
             fetched = await client.get(f"/orders/{order_id}")
             assert fetched.json()["data"]["status"] == "TRANSFER_FAILED"
         async with AsyncSessionLocal() as session:
@@ -115,7 +122,7 @@ def test_patch_requires_current_etag() -> None:
     async def scenario() -> None:
         order_id, _outbox_id = await _post_and_deliver(f"ok-{uuid4()}")
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
+        async with AsyncClient(transport=transport, base_url="http://test", headers=_auth()) as client:
             missing = await client.patch(f"/orders/{order_id}", json={})
             assert missing.status_code == 428, missing.text
             assert missing.headers["content-type"].startswith("application/problem+json")

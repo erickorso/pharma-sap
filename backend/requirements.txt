@@ -7,3 +7,4 @@ asyncpg>=0.30
 pytest>=8.3
 celery>=5.4
 redis>=5.2
+PyJWT>=2.10

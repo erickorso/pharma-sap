@@ -55,12 +55,23 @@ SAP_BASE_URL = os.getenv(
 )
 SAP_MAX_RETRIES = int(os.getenv("SAP_MAX_RETRIES", "3"))
 SAP_RETRY_BASE = float(os.getenv("SAP_RETRY_BASE", "2"))
+JWT_SECRET = required_env("JWT_SECRET")
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+ROLE_REQUEST_TO = os.getenv("ROLE_REQUEST_TO", "erickorso@gmail.com")
 
 
 def engine_connect_args(url: str) -> dict[str, int]:
     if "-pooler" in url:
         return {"statement_cache_size": 0}
     return {}
+
+
+def cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def sap_authorization() -> str:

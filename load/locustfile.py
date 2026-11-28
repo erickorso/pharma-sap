@@ -33,6 +33,15 @@ def _post(user: HttpUser, key: str, name: str, accept: set[int]) -> None:
 class PharmaUser(HttpUser):
     wait_time = between(0.05, 0.2)
 
+    def on_start(self) -> None:
+        response = self.client.post(
+            "/auth/token",
+            json={"username": "operador@pharma.com", "password": "pharma123"},
+            name="POST /auth/token",
+        )
+        token = response.json()["data"]["access_token"]
+        self.client.headers["Authorization"] = f"Bearer {token}"
+
     @tag("throughput")
     @task(9)
     def unique_key(self) -> None:

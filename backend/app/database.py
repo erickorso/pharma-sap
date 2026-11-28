@@ -65,6 +65,7 @@ CREATE INDEX IF NOT EXISTS ix_order_outbox_pending ON order_outbox (created_at) 
 
 async def init_models() -> None:
     import app.models.models  # noqa: F401
+    import app.users.models  # noqa: F401
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
