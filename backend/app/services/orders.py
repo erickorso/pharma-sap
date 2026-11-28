@@ -48,6 +48,7 @@ async def create_order(
     key: str,
     body: OrderCreate,
     actor: str,
+    correlation_id: str | None = None,
 ) -> AcceptedOrder:
     digest = _hash_body(body)
     state, cached = await claim(key, digest)
@@ -117,7 +118,7 @@ async def create_order(
         response_status=202,
         response_payload=payload,
     )
-    enqueue_outbox(outbox_id)
+    enqueue_outbox(outbox_id, correlation_id or str(uuid4()))
     return AcceptedOrder(order_id=order_id, status="CREATION_PENDING", http_status=202, replayed=False)
 
 

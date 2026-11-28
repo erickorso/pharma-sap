@@ -49,6 +49,7 @@ def test_create_then_conflict_and_get() -> None:
         assert payload["success"] is True
         assert payload["data"]["status"] == "CREATION_PENDING"
         assert payload["meta"]["correlation_id"] == created.headers["x-correlation-id"]
+        assert created.headers["x-request-id"] == created.headers["x-correlation-id"]
         order_id = payload["data"]["order_id"]
 
         again = client.post("/orders", headers={"Idempotency-Key": key}, json=BODY)

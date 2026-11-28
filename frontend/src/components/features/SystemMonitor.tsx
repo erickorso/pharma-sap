@@ -39,7 +39,9 @@ export function SystemMonitor() {
         <p className="mt-4 text-danger">{t("downDetail")}</p>
       ) : null}
       {health.phase === "up" && health.correlationId ? (
-        <p className="mt-4 font-mono text-[13px] text-muted">{health.correlationId}</p>
+        <p className="mt-4 font-mono text-[13px] text-muted">
+          {t("requestId")} <span className="select-all text-ink">{health.correlationId}</span>
+        </p>
       ) : null}
       <p className="mt-4 text-[13px] text-muted">
         {t("burst")}

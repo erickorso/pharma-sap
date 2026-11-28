@@ -22,6 +22,7 @@ export function useOrderUpdate() {
         ...result.data,
         etag,
       });
+      queryClient.setQueryData(queryKeys.trace(result.data.order_id), result.meta.correlation_id);
     },
   });
 }

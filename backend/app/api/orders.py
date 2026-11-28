@@ -35,6 +35,7 @@ async def post_order(
         key=idempotency_key,
         body=body,
         actor=user["username"][:100],
+        correlation_id=correlation_id_from(request),
     )
     headers = {"Idempotency-Status": "replayed"} if outcome.replayed else None
     return ok(

@@ -1,3 +1,4 @@
+import { ArchitectureReplay } from "./components/features/ArchitectureReplay";
 import { ETagInspector } from "./components/features/ETagInspector";
 import { LoginView } from "./components/features/LoginView";
 import { OrderConsole } from "./components/features/OrderConsole";
@@ -47,6 +48,9 @@ export function App() {
           <div className="reveal lg:col-span-2">
             <ETagInspector />
           </div>
+        </div>
+        <div className="mt-4">
+          <ArchitectureReplay />
         </div>
       </main>
     </div>

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import ssl
 from uuid import uuid4
 from uuid import UUID
@@ -9,6 +10,7 @@ from app.adapters.sap_adapter import SAPAdapter, SAPTransientError, SAPValidatio
 from app.config import REDIS_URL, SAP_MAX_RETRIES, SAP_RETRY_BASE
 from app.services.outbox import _audit, _attempt, _fail
 
+logger = logging.getLogger("celery")
 celery_app = Celery("pharma", broker=REDIS_URL, backend=REDIS_URL)
 _celery_conf = {
     "task_acks_late": True,
@@ -23,18 +25,22 @@ if REDIS_URL.startswith("rediss://"):
 celery_app.conf.update(_celery_conf)
 
 
-async def _run_once(outbox_id: UUID) -> None:
-    await _attempt(outbox_id, SAPAdapter(), str(uuid4()))
+async def _run_once(outbox_id: UUID, correlation_id: str) -> None:
+    logger.info("outbox %s request_id=%s", outbox_id, correlation_id)
+    await _attempt(outbox_id, SAPAdapter(), correlation_id)
 
 
 @celery_app.task(bind=True, name="outbox.process", max_retries=SAP_MAX_RETRIES)
-def process_outbox_event(self, outbox_id: str) -> None:
+def process_outbox_event(self, outbox_id: str, correlation_id: str | None = None) -> None:
     parsed = UUID(outbox_id)
+    request_id = correlation_id or str(uuid4())
     try:
-        asyncio.run(_run_once(parsed))
+        asyncio.run(_run_once(parsed, request_id))
     except SAPValidationError as exc:
+        logger.info("outbox %s request_id=%s failed %s", parsed, request_id, exc.status_code)
         asyncio.run(_fail(parsed, status_code=exc.status_code, detail=str(exc)))
     except SAPTransientError as exc:
+        logger.info("outbox %s request_id=%s retry %s", parsed, request_id, exc.status_code)
         asyncio.run(
             _audit(
                 parsed,

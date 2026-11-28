@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useActiveOrderId, useOrderQuery } from "../../hooks/useOrderQuery";
+import { useActiveOrderId, useOrderQuery, useOrderTrace } from "../../hooks/useOrderQuery";
 import { useOrderUpdate } from "../../hooks/useOrderUpdate";
 import { statusTone } from "../../lib/status";
 import { isApiError } from "../../services/http";
@@ -13,6 +13,7 @@ export function ETagInspector() {
   const { t } = useLocale();
   const orderId = useActiveOrderId();
   const order = useOrderQuery(orderId);
+  const requestId = useOrderTrace(orderId);
   const update = useOrderUpdate();
   const [quantity, setQuantity] = useState("3.00");
   const view = order.data;
@@ -58,6 +59,12 @@ export function ETagInspector() {
               <dt className="text-[13px] text-muted">{t("businessObject")}</dt>
               <dd className="font-mono text-[13px]">{view.business_object_id}</dd>
             </div>
+            {requestId ? (
+              <div className="sm:col-span-3">
+                <dt className="text-[13px] text-muted">{t("requestId")}</dt>
+                <dd className="select-all font-mono text-[13px]">{requestId}</dd>
+              </div>
+            ) : null}
           </dl>
           <form className="flex flex-wrap items-end gap-3" onSubmit={onSubmit}>
             <div className="w-40">

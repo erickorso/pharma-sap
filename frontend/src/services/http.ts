@@ -36,8 +36,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (options.body !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  if (!headers.has("X-Correlation-ID")) {
-    headers.set("X-Correlation-ID", crypto.randomUUID());
+  if (!headers.has("X-Correlation-ID") && !headers.has("X-Request-ID")) {
+    const requestId = crypto.randomUUID();
+    headers.set("X-Correlation-ID", requestId);
+    headers.set("X-Request-ID", requestId);
+  } else if (!headers.has("X-Request-ID")) {
+    headers.set("X-Request-ID", headers.get("X-Correlation-ID") ?? crypto.randomUUID());
   }
   const token = readToken();
   if (token && !headers.has("Authorization")) {

@@ -18,9 +18,10 @@ def correlation_id_from(request: Request) -> str:
     existing = getattr(request.state, "correlation_id", None)
     if isinstance(existing, str) and existing:
         return existing
-    raw = request.headers.get("x-correlation-id", "")
-    if _CORRELATION.fullmatch(raw):
-        return raw
+    for name in ("x-correlation-id", "x-request-id"):
+        raw = request.headers.get(name, "")
+        if _CORRELATION.fullmatch(raw):
+            return raw
     return str(uuid.uuid4())
 
 
@@ -40,6 +41,7 @@ def ok(
     body = APIResponse[T](success=True, data=data, error=None, meta=meta_for(request))
     response = JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
     response.headers["X-Correlation-ID"] = body.meta.correlation_id
+    response.headers["X-Request-ID"] = body.meta.correlation_id
     if headers:
         response.headers.update(headers)
     return response
@@ -76,4 +78,5 @@ def problem(
         media_type="application/problem+json",
     )
     response.headers["X-Correlation-ID"] = body.meta.correlation_id
+    response.headers["X-Request-ID"] = body.meta.correlation_id
     return response
