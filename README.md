@@ -12,7 +12,8 @@
 
 <br/>
 
-[![Live](https://img.shields.io/badge/Live-pharma--sap.onrender.com-14b8a6?style=for-the-badge&logo=render&logoColor=white)](https://pharma-sap.onrender.com)
+[![Live](https://img.shields.io/badge/API-pharma--sap.onrender.com-14b8a6?style=for-the-badge&logo=render&logoColor=white)](https://pharma-sap.onrender.com)
+[![Console](https://img.shields.io/badge/Console-pharma--sap.pages.dev-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://pharma-sap.pages.dev)
 [![GitHub](https://img.shields.io/badge/GitHub-erickorso-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/erickorso)
 [![Web](https://img.shields.io/badge/Web-erickvargas.es-f59e0b?style=for-the-badge&logo=googlechrome&logoColor=white)](https://erickvargas.es)
 
@@ -25,7 +26,7 @@
 
 </div>
 
-By [Erick Vargas](https://github.com/erickorso) · Live: [pharma-sap.onrender.com](https://pharma-sap.onrender.com)
+By [Erick Vargas](https://github.com/erickorso) · Console: [pharma-sap.pages.dev](https://pharma-sap.pages.dev) · API: [pharma-sap.onrender.com](https://pharma-sap.onrender.com)
 
 > ERP edge lab. The mock speaks the SAP Order Management contract. The core does not import WireMock.
 
@@ -91,7 +92,7 @@ flowchart LR
 | **States** | Ours live in Postgres: `CREATION_PENDING` → `IN_TRANSFER` → `TRANSFER_SUCCESSFUL` \| `TRANSFER_FAILED`. SAP creates the order already in `IN_TRANSFER`. |
 | **Fast path** | `SETNX` in Redis before Postgres. The unique row is still the guarantee. |
 | **Contract** | Success `{success, data, error: null, meta}`. Errors are `application/problem+json` (RFC 9457) plus `code`. The SAP body is not forwarded. |
-| **Correlation** | `X-Correlation-ID` is born in middleware. The same id is in the header, in `meta`, and in the log. |
+| **Correlation** | One id. Middleware accepts `X-Correlation-ID` or `X-Request-ID`, or mints a UUID. The response echoes both headers. The same id is in `meta`, in the API log, and on the Celery line. |
 | **Mock** | URL shaped like the real host. Missing `Authorization` → `401 Invalid JWT`. `FAIL-*` → `503`. `BAD-*` → `400`. A real tenant is a change of `SAP_BASE_URL` and the token. |
 
 ```mermaid
@@ -238,15 +239,27 @@ Expected, in order: `202`, `409`, then `428`, `409`, `200` with `ETag: W/"2"`. T
 
 ## Web
 
-Static console on Cloudflare Pages. A lab bearer token, kept in `localStorage`, gates `/orders`. `/health` stays open. React Query owns the idempotency key, the order poll and the health check. Dev traffic goes through the Vite proxy to `http://localhost`, so the browser stays same-origin. The production build calls `https://pharma-sap.onrender.com`. Render allows `https://pharma-sap.pages.dev` and its preview hosts.
+[pharma-sap.pages.dev](https://pharma-sap.pages.dev) is a static console. It does not create the order itself. It signs in, sends one `POST`, and shows what came back.
+
+You pick a lab account (`operador@pharma.com` or `auditor@pharma.com`, password `pharma123`). The password is not stored. The bearer token and the profile stay in `localStorage`. `/health` stays public. `/orders` needs the token. A flag switches the chrome between English and Spanish; API codes and error details stay as the server wrote them.
+
+Send order posts one body and one `Idempotency-Key`. The button holds the draft as creation pending until the API answers. `202` starts a poll. The ETag card waits for the etag the worker stored, then `PATCH` sends `If-Match`. A second click with the same key, while the worker is still in flight, is a `409`.
+
+Under the form, the replay walks the same path as the diagrams: client, edge, API, Redis, Postgres, worker, SAP mock, audit. A duration is printed only when this browser measured it. Nginx, the API and Redis say "inside the 202". Postgres is the round trip of that `POST`. The worker and the mock are the time until the poll sees the next status. Audit says "no probe". The Local / Cloud switch only renames the boxes. The request id on the card is the same `X-Request-ID` the API logs.
+
+React Query owns the idempotency key, the order poll, the health check and the replay facts. Dev traffic goes through the Vite proxy to `http://localhost`, so the browser stays same-origin. The production build calls `https://pharma-sap.onrender.com`. Render allows `https://pharma-sap.pages.dev` and its preview hosts.
 
 ```bash
 cd frontend
 npm install
 npm run dev
+npx playwright install chromium
+npm run e2e
 ```
 
-Pages project: root `frontend`, build `npm run build`, output `dist`. Hashed files in `/assets` cache for a year. `index.html` is revalidated. Cloudflare compresses with Brotli on the free plan.
+`npm run e2e` opens the live console and places one real order. The first call after idle waits on the free-tier wake-up. `E2E_BASE_URL` points the suite somewhere else.
+
+Pages project: root `frontend`, build `npm run build`, output `dist`. Hashed files in `/assets` cache for a year. `index.html` is revalidated. Cloudflare compresses with Brotli on the free plan. This Pages project is a direct upload, so a push to `main` redeploys the API on Render and does not rebuild the console.
 
 ## Run
 
