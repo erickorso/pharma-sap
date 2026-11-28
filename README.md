@@ -196,6 +196,19 @@ The cloud column is a different machine. Render free is one process, Neon and Up
 | `PATCH` without `If-Match` | 428 | `1001-428` |
 | `PATCH` with a different etag | 409 | `1001-409` |
 | Unhandled | 500 | `1000-500` (no stack) |
+| Too many `POST /orders` or `POST /auth/token` | 429 | `1001-429`, header `Retry-After` |
+
+`POST /orders` allows 10 per minute for the JWT subject (or the client IP when the token is missing). `POST /auth/token` allows 5 per minute per IP. Both counters are an atomic `INCR` plus `EXPIRE` on Redis. If Redis does not answer, the request is allowed and a warning is logged.
+
+## Security
+
+| Layer | Control |
+|---|---|
+| **Pages** | `_headers` sets `Content-Security-Policy` (`connect-src` is this origin and `https://pharma-sap.onrender.com`), `X-Frame-Options: DENY`, `nosniff`, and `frame-ancestors 'none'`. |
+| **API** | Every response sends `nosniff`, `DENY`, `Referrer-Policy`, and `Permissions-Policy`. `Strict-Transport-Security` is set only when the host is not local. |
+| **Input** | `product_sku` is `^[A-Z0-9-]{3,32}$`. `market_id` is `^[A-Z0-9]{2,10}$`. `Idempotency-Key` is `^[A-Za-z0-9_-]{1,50}$`. The console renders text in JSX. There is no `dangerouslySetInnerHTML`. |
+| **Auth** | `/orders` requires a bearer JWT. `PATCH` needs the stored `If-Match`. |
+| **Audit** | A Postgres trigger rejects `UPDATE` and `DELETE` on `audit_logs`. |
 
 `PATCH /orders/{id}` forwards to SAP only when `If-Match` equals the stored etag (`W/"1"` → `W/"2"`).
 

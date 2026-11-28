@@ -1,4 +1,4 @@
-const KEY = /^[A-Za-z0-9._:-]{1,50}$/;
+const KEY = /^[A-Za-z0-9_-]{1,50}$/;
 
 export function createIdempotencyKey(prefix = "web"): string {
   const salt = crypto.randomUUID().replace(/-/g, "").slice(0, 12);

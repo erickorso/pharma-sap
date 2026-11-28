@@ -6,7 +6,7 @@ describe("createIdempotencyKey", () => {
     const key = createIdempotencyKey("BAD");
     expect(key.startsWith("BAD-")).toBe(true);
     expect(key.length).toBeLessThanOrEqual(50);
-    expect(key).toMatch(/^[A-Za-z0-9._:-]+$/);
+    expect(key).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 });
 

@@ -25,7 +25,7 @@ async def post_order(
             alias="Idempotency-Key",
             min_length=1,
             max_length=50,
-            pattern=r"^[A-Za-z0-9._:-]+$",
+            pattern=r"^[A-Za-z0-9_-]{1,50}$",
         ),
     ],
     user: Annotated[dict[str, str], Depends(require_user)],
