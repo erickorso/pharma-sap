@@ -8,7 +8,10 @@ const en = {
   skip: "Skip to the order",
   signOut: "Sign out",
   heroTitle: "Place one order. Keep one row.",
-  heroLede: "The API returns 202. Celery closes the transfer against the SAP mock.",
+  heroPlain:
+    "You place one pharmacy order against a simulated SAP and watch the path it takes. The problem: if the ERP is slow and the client retries, that retry becomes a second order. Here it does not.",
+  heroExpert:
+    "One key, one row. POST returns 202 without waiting on SAP: the order, the key and the outbox commit together, and Celery closes the transfer against the mock. The same key, while that work is in flight, is a 409. A duration is shown only when this browser measured it.",
   signIn: "Sign in",
   signInLede: "The lab accounts share pharma123. The password is not stored. The bearer token is.",
   email: "Email",
@@ -41,6 +44,7 @@ const en = {
   wakingDetail: "Free tier is waking the container and Neon. The first call can take half a minute.",
   downDetail: "The API did not answer. On Render this is usually the cold start still opening, or the local gateway is stopped.",
   burst: "Local burst through Nginx and two APIs: 1,343 requests per second, one Postgres row. This screen does not replay that burst.",
+  vitals: "This visit",
   etagTitle: "ETag",
   etagLede: "The patch leaves this browser only when If-Match matches the etag the worker stored.",
   sendFirst: "Send an order to inspect its etag.",
@@ -97,7 +101,10 @@ const es = {
   skip: "Ir al pedido",
   signOut: "Salir",
   heroTitle: "Un pedido. Una fila.",
-  heroLede: "La API responde 202. Celery cierra la transferencia contra el mock de SAP.",
+  heroPlain:
+    "Colocas un pedido de farmacia contra un SAP simulado y ves el camino que recorre. El problema: si el ERP tarda y el cliente reintenta, ese reintento se convierte en un segundo pedido. Aquí no.",
+  heroExpert:
+    "Una clave, una fila. El POST devuelve 202 sin esperar a SAP: el pedido, la clave y el outbox entran en el mismo commit, y Celery cierra la transferencia contra el mock. La misma clave, mientras sigue en vuelo, es un 409. Un tiempo se muestra solo cuando este navegador lo midió.",
   signIn: "Entrar",
   signInLede: "Las cuentas de laboratorio comparten pharma123. La contraseña no se guarda. El token sí.",
   email: "Correo",
@@ -130,6 +137,7 @@ const es = {
   wakingDetail: "El plan gratuito está despertando el contenedor y Neon. La primera llamada puede tardar medio minuto.",
   downDetail: "La API no respondió. En Render suele ser el arranque en frío aún abriéndose, o la pasarela local está parada.",
   burst: "Ráfaga local por Nginx y dos APIs: 1.343 peticiones por segundo, una fila en Postgres. Esta pantalla no repite esa ráfaga.",
+  vitals: "Esta visita",
   etagTitle: "ETag",
   etagLede: "La actualización sale de este navegador solo cuando If-Match coincide con el etag que guardó el worker.",
   sendFirst: "Envía un pedido para ver su etag.",

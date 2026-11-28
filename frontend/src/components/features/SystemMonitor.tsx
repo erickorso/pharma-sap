@@ -1,4 +1,5 @@
 import { useHealthCheck, type HealthPhase } from "../../hooks/useHealthCheck";
+import { useWebVitals } from "../../hooks/useWebVitals";
 import { useLocale } from "../../i18n/LocaleProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { Badge } from "../ui/Badge";
@@ -15,6 +16,7 @@ const copy: Record<HealthPhase, { tone: "neutral" | "warn" | "ok" | "danger"; la
 
 export function SystemMonitor() {
   const health = useHealthCheck();
+  const vitals = useWebVitals();
   const { t } = useLocale();
   const state = copy[health.phase];
 
@@ -43,9 +45,15 @@ export function SystemMonitor() {
           {t("requestId")} <span className="select-all text-ink">{health.correlationId}</span>
         </p>
       ) : null}
-      <p className="mt-4 text-[13px] text-muted">
-        {t("burst")}
-      </p>
+      {vitals.lcp != null || vitals.cls != null || vitals.inp != null ? (
+        <p className="mt-4 font-mono text-[13px] text-muted">
+          {t("vitals")}
+          {vitals.lcp != null ? ` LCP ${Math.round(vitals.lcp)} ms` : ""}
+          {vitals.cls != null ? ` CLS ${vitals.cls.toFixed(3)}` : ""}
+          {vitals.inp != null ? ` INP ${Math.round(vitals.inp)} ms` : ""}
+        </p>
+      ) : null}
+      <p className="mt-4 text-[13px] text-muted">{t("burst")}</p>
     </Card>
   );
 }

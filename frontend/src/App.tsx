@@ -27,9 +27,14 @@ export function App() {
       >
         {t("skip")}
       </a>
-      <header className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-6 py-6">
-        <p className="text-[15px]">Pharma SAP</p>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+      <header className="mx-auto flex max-w-[1120px] items-start justify-between gap-6 px-6 py-6">
+        <div className="min-w-0">
+          <p className="text-[13px] text-muted">Pharma SAP</p>
+          <h1 className="mt-2 max-w-[18ch] text-[32px] font-medium leading-9 tracking-[-0.03em]">{t("heroTitle")}</h1>
+          <p className="mt-3 max-w-[68ch] text-[15px] leading-6">{t("heroPlain")}</p>
+          <p className="mt-2 max-w-[68ch] text-[15px] leading-6 text-muted">{t("heroExpert")}</p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <p className="text-[13px] text-muted">
             {auth.profile.name} {auth.profile.role}
           </p>
@@ -40,9 +45,7 @@ export function App() {
         </div>
       </header>
       <main className="mx-auto max-w-[1120px] px-6 pb-24">
-        <h1 className="max-w-[16ch] text-[32px] font-medium leading-9 tracking-[-0.03em]">{t("heroTitle")}</h1>
-        <p className="mt-3 max-w-[42ch] text-muted">{t("heroLede")}</p>
-        <div className="mt-10 grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <OrderConsole />
           <SystemMonitor />
           <div className="reveal lg:col-span-2">

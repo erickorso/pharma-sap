@@ -114,7 +114,12 @@ export function ArchitectureReplay() {
 
   return (
     <Card title={t("replayTitle")} lede={t("replayLede")}>
-      <section tabIndex={0} onKeyDown={onKeyDown} aria-label={t("replayTitle")} className="outline-none">
+      <section
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        aria-label={t("replayTitle")}
+        className="rounded-card outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Button tone="quiet" onClick={replay.toStart} disabled={replay.last < 0} aria-label={t("toStart")}>
             |&lt;

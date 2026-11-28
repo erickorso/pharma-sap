@@ -34,7 +34,11 @@ By [Erick Vargas](https://github.com/erickorso) · Console: [pharma-sap.pages.de
 
 ## What this is
 
-A `POST /orders` that cannot create the same order twice, even if the client retries, Redis is down, or SAP is slow. The API answers `202`. The worker finishes the transfer.
+The console places one pharmacy order against a simulated SAP and shows the path that order takes.
+
+**Problem.** A create against a slow ERP. The client retries, and the retry becomes a second order. The answer cannot wait until SAP finishes.
+
+**How.** One `Idempotency-Key`, one Postgres row. `POST /orders` returns `202` and writes the order, the key and the outbox in the same commit. Celery calls the mock and closes the transfer. The same key is `409` while that work is in flight, and a replay of the `202` once it is done. Redis can be down: the unique row is still the guarantee. The page prints a duration only when the browser measured it.
 
 | | |
 |---|---|
@@ -245,7 +249,13 @@ You pick a lab account (`operador@pharma.com` or `auditor@pharma.com`, password 
 
 Send order posts one body and one `Idempotency-Key`. The button holds the draft as creation pending until the API answers. `202` starts a poll. The ETag card waits for the etag the worker stored, then `PATCH` sends `If-Match`. A second click with the same key, while the worker is still in flight, is a `409`.
 
-Under the form, the replay walks the same path as the diagrams: client, edge, API, Redis, Postgres, worker, SAP mock, audit. A duration is printed only when this browser measured it. Nginx, the API and Redis say "inside the 202". Postgres is the round trip of that `POST`. The worker and the mock are the time until the poll sees the next status. Audit says "no probe". The Local / Cloud switch only renames the boxes. The request id on the card is the same `X-Request-ID` the API logs.
+Under the form, the replay walks the same path as the diagrams: client, edge, API, Redis, Postgres, worker, SAP mock, audit. Start, previous, next, end and play step through it. Arrow keys do the same while the replay has focus. A duration is printed only when this browser measured it. Nginx, the API and Redis say "inside the 202". Postgres is the round trip of that `POST`. The worker and the mock are the time until the poll sees the next status. Audit says "no probe". The Local / Cloud switch only renames the boxes. The request id on the card is the same `X-Request-ID` the API logs.
+
+![The console after a 202: the ETag card and the replay stopped on a reached step](docs/console.png)
+
+The edge card prints LCP, CLS and INP when this browser reports them. Those figures are that visit. There is no lab score in the repo.
+
+There is no SSR. The token, the order and the replay live in the browser, so Pages serves one HTML file. The file names the page, the CSS uses system fonts, and React paints `#root` after the module loads. Cards, inputs and the pipeline boxes are memoized. Hashed files in `/assets` cache for a year. `index.html` is revalidated. Responses send `nosniff` and a strict referrer policy. Cloudflare compresses with Brotli on the free plan.
 
 React Query owns the idempotency key, the order poll, the health check and the replay facts. Dev traffic goes through the Vite proxy to `http://localhost`, so the browser stays same-origin. The production build calls `https://pharma-sap.onrender.com`. Render allows `https://pharma-sap.pages.dev` and its preview hosts.
 
@@ -259,7 +269,7 @@ npm run e2e
 
 `npm run e2e` opens the live console and places one real order. The first call after idle waits on the free-tier wake-up. `E2E_BASE_URL` points the suite somewhere else.
 
-Pages project: root `frontend`, build `npm run build`, output `dist`. Hashed files in `/assets` cache for a year. `index.html` is revalidated. Cloudflare compresses with Brotli on the free plan. This Pages project is a direct upload, so a push to `main` redeploys the API on Render and does not rebuild the console.
+Pages project: root `frontend`, build `npm run build`, output `dist`. This Pages project is a direct upload, so a push to `main` redeploys the API on Render and does not rebuild the console.
 
 ## Run
 

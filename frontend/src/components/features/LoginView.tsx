@@ -70,7 +70,11 @@ export function LoginView() {
               </Button>
             ))}
           </div>
-          {problem ? <p className="mt-4 text-danger">{problem.detail}</p> : null}
+          {problem ? (
+            <p className="mt-4 text-danger" role="alert">
+              {problem.detail}
+            </p>
+          ) : null}
         </Card>
       </div>
     </div>

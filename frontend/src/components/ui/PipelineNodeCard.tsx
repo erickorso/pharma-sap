@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { StepOutcome } from "../../types/trace";
 
 const currentTone: Record<Exclude<StepOutcome, "idle"> | "flight", string> = {
@@ -19,7 +20,7 @@ interface PipelineNodeCardProps {
   past: boolean;
 }
 
-export function PipelineNodeCard({
+export const PipelineNodeCard = memo(function PipelineNodeCard({
   index,
   name,
   role,
@@ -52,4 +53,4 @@ export function PipelineNodeCard({
       <p className="font-mono text-[13px]">{timing}</p>
     </article>
   );
-}
+});
