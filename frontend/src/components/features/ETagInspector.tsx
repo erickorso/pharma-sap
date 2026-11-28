@@ -3,12 +3,14 @@ import { useActiveOrderId, useOrderQuery } from "../../hooks/useOrderQuery";
 import { useOrderUpdate } from "../../hooks/useOrderUpdate";
 import { statusTone } from "../../lib/status";
 import { isApiError } from "../../services/http";
+import { useLocale } from "../../i18n/LocaleProvider";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Input } from "../ui/Input";
 
 export function ETagInspector() {
+  const { t } = useLocale();
   const orderId = useActiveOrderId();
   const order = useOrderQuery(orderId);
   const update = useOrderUpdate();
@@ -24,16 +26,16 @@ export function ETagInspector() {
 
   return (
     <Card
-      title="ETag"
-      lede="The patch leaves this browser only when If-Match matches the etag the worker stored."
+      title={t("etagTitle")}
+      lede={t("etagLede")}
     >
-      {!orderId ? <p className="text-muted">Send an order to inspect its etag.</p> : null}
+      {!orderId ? <p className="text-muted">{t("sendFirst")}</p> : null}
       {orderId && order.isLoading ? <div className="h-16 animate-pulse rounded-xl bg-bg" /> : null}
       {order.isError ? (
         <p className="text-danger">
-          The order could not be read.{" "}
+          {t("readFailed")}{" "}
           <Button tone="quiet" onClick={() => void order.refetch()}>
-            Try again
+            {t("tryAgain")}
           </Button>
         </p>
       ) : null}
@@ -45,24 +47,24 @@ export function ETagInspector() {
           </div>
           <dl className="grid gap-3 sm:grid-cols-3">
             <div>
-              <dt className="text-[13px] text-muted">SAP order</dt>
-              <dd className="font-mono text-[13px]">{view.sap_order_id ?? "Waiting on the worker"}</dd>
+              <dt className="text-[13px] text-muted">{t("sapOrder")}</dt>
+              <dd className="font-mono text-[13px]">{view.sap_order_id ?? t("waitingWorker")}</dd>
             </div>
             <div>
-              <dt className="text-[13px] text-muted">ETag</dt>
-              <dd className="font-mono text-[13px]">{update.data?.data.etag ?? view.etag ?? "Not stored yet"}</dd>
+              <dt className="text-[13px] text-muted">{t("etagLabel")}</dt>
+              <dd className="font-mono text-[13px]">{update.data?.data.etag ?? view.etag ?? t("notStored")}</dd>
             </div>
             <div>
-              <dt className="text-[13px] text-muted">Business object</dt>
+              <dt className="text-[13px] text-muted">{t("businessObject")}</dt>
               <dd className="font-mono text-[13px]">{view.business_object_id}</dd>
             </div>
           </dl>
           <form className="flex flex-wrap items-end gap-3" onSubmit={onSubmit}>
             <div className="w-40">
-              <Input label="New quantity" name="patch_quantity" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+              <Input label={t("newQuantity")} name="patch_quantity" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
             </div>
             <Button type="submit" pending={update.isPending} disabled={!view.etag}>
-              Patch
+              {t("patch")}
             </Button>
           </form>
           {problem ? (
@@ -70,7 +72,7 @@ export function ETagInspector() {
               {problem.status} {problem.code}. {problem.detail}
             </p>
           ) : null}
-          {update.data ? <p className="text-ok">Stored etag is now {update.data.data.etag}.</p> : null}
+          {update.data ? <p className="text-ok">{t("storedNow")} {update.data.data.etag}.</p> : null}
         </div>
       ) : null}
     </Card>

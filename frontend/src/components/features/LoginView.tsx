@@ -2,17 +2,20 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import { isApiError } from "../../services/http";
 import { readLastUsername } from "../../services/session";
+import { useLocale } from "../../i18n/LocaleProvider";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Input } from "../ui/Input";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
 
 const fills = [
-  { username: "operador@pharma.com", label: "Fill operator" },
-  { username: "auditor@pharma.com", label: "Fill auditor" },
+  { username: "operador@pharma.com", labelKey: "fillOperator" },
+  { username: "auditor@pharma.com", labelKey: "fillAuditor" },
 ] as const;
 
 export function LoginView() {
   const auth = useAuth();
+  const { t } = useLocale();
   const [username, setUsername] = useState(readLastUsername);
   const [password, setPassword] = useState("");
   const problem = isApiError(auth.loginMutation.error) ? auth.loginMutation.error.problem : null;
@@ -23,12 +26,15 @@ export function LoginView() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center px-6">
+    <div className="relative grid min-h-screen place-items-center px-6">
+      <div className="absolute right-6 top-6">
+        <LanguageSwitch />
+      </div>
       <div className="w-full max-w-md">
-        <Card title="Sign in" lede="The lab accounts share pharma123. The password is not stored. The bearer token is.">
+        <Card title={t("signIn")} lede={t("signInLede")}>
           <form className="grid gap-3" onSubmit={onSubmit}>
             <Input
-              label="Email"
+              label={t("email")}
               name="username"
               type="email"
               autoComplete="username"
@@ -37,7 +43,7 @@ export function LoginView() {
               required
             />
             <Input
-              label="Password"
+              label={t("password")}
               name="password"
               type="password"
               autoComplete="current-password"
@@ -46,7 +52,7 @@ export function LoginView() {
               required
             />
             <Button type="submit" pending={auth.loginMutation.isPending}>
-              Sign in
+              {t("signIn")}
             </Button>
           </form>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -60,7 +66,7 @@ export function LoginView() {
                   setPassword("pharma123");
                 }}
               >
-                {account.label}
+                {t(account.labelKey)}
               </Button>
             ))}
           </div>

@@ -1,4 +1,5 @@
 import { memo, type ButtonHTMLAttributes } from "react";
+import { useLocale } from "../../i18n/LocaleProvider";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: "primary" | "quiet";
@@ -20,6 +21,7 @@ export const Button = memo(function Button({
   type = "button",
   ...props
 }: ButtonProps) {
+  const { t } = useLocale();
   return (
     <button
       type={type}
@@ -28,7 +30,7 @@ export const Button = memo(function Button({
       className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-control px-4 text-[15px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-px disabled:cursor-not-allowed ${tones[tone]} ${className}`}
       {...props}
     >
-      {pending ? "Sending" : children}
+      {pending ? t("sending") : children}
     </button>
   );
 });

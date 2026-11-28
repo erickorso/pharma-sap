@@ -3,15 +3,16 @@ import { isApiError } from "../../services/http";
 import { useOrderDraft } from "../../hooks/useOrderQuery";
 import { useOrderMutation } from "../../hooks/useOrderMutation";
 import type { OrderPayload } from "../../types/order";
+import { useLocale } from "../../i18n/LocaleProvider";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Input } from "../ui/Input";
 
 const scenarios = [
-  { prefix: "web", label: "Happy path" },
-  { prefix: "BAD", label: "BAD prefix" },
-  { prefix: "FAIL", label: "FAIL prefix" },
+  { prefix: "web", labelKey: "happy" },
+  { prefix: "BAD", labelKey: "bad" },
+  { prefix: "FAIL", labelKey: "fail" },
 ] as const;
 
 const initial: OrderPayload = {
@@ -22,6 +23,7 @@ const initial: OrderPayload = {
 };
 
 export function OrderConsole() {
+  const { t } = useLocale();
   const order = useOrderMutation();
   const draft = useOrderDraft();
   const [form, setForm] = useState<OrderPayload>(initial);
@@ -42,11 +44,11 @@ export function OrderConsole() {
   return (
     <Card
       id="console"
-      title="Order"
-      lede="One key, one row. A second click with this key returns 409 while the worker is still in flight."
+      title={t("order")}
+      lede={t("orderLede")}
     >
       <form className="grid gap-3" onSubmit={onSubmit}>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="SAP scenario">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("scenario")}>
           {scenarios.map((item) => (
             <Button
               key={item.prefix}
@@ -59,22 +61,22 @@ export function OrderConsole() {
                 order.reset();
               }}
             >
-              {item.label}
+              {t(item.labelKey)}
             </Button>
           ))}
         </div>
         <p className="font-mono text-[13px] text-muted">
-          Idempotency key <span className="text-ink">{order.key}</span>
+          {t("idempotency")} <span className="text-ink">{order.key}</span>
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input label="Customer" name="customer_cuid" value={form.customer_cuid} onChange={(event) => update("customer_cuid", event.target.value)} required />
-          <Input label="SKU" name="product_sku" value={form.product_sku} onChange={(event) => update("product_sku", event.target.value)} required />
-          <Input label="Quantity" name="quantity" inputMode="decimal" value={form.quantity} onChange={(event) => update("quantity", event.target.value)} required />
-          <Input label="Market" name="market_id" value={form.market_id} onChange={(event) => update("market_id", event.target.value)} required />
+          <Input label={t("customer")} name="customer_cuid" value={form.customer_cuid} onChange={(event) => update("customer_cuid", event.target.value)} required />
+          <Input label={t("sku")} name="product_sku" value={form.product_sku} onChange={(event) => update("product_sku", event.target.value)} required />
+          <Input label={t("quantity")} name="quantity" inputMode="decimal" value={form.quantity} onChange={(event) => update("quantity", event.target.value)} required />
+          <Input label={t("market")} name="market_id" value={form.market_id} onChange={(event) => update("market_id", event.target.value)} required />
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button type="submit" pending={order.isPending}>
-            Send order
+            {t("sendOrder")}
           </Button>
           <Button
             tone="quiet"
@@ -84,18 +86,18 @@ export function OrderConsole() {
             }}
             disabled={order.isPending}
           >
-            New key
+            {t("newKey")}
           </Button>
         </div>
       </form>
 
       <div className="mt-5 min-h-16" aria-live="polite">
         {order.isPending || draft.data ? (
-          <p className="text-muted">Held locally as creation pending, until the API answers.</p>
+          <p className="text-muted">{t("held")}</p>
         ) : null}
         {accepted ? (
           <p className="flex flex-wrap items-center gap-2">
-            <Badge tone="ok">{order.data?.idempotencyStatus === "replayed" ? "202 replayed" : "202 accepted"}</Badge>
+            <Badge tone="ok">{order.data?.idempotencyStatus === "replayed" ? t("replayed") : t("accepted")}</Badge>
             <span className="font-mono text-[13px]">{accepted.order_id}</span>
           </p>
         ) : null}
