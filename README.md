@@ -2,13 +2,13 @@
 
 ```
 ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-  PHARMA-SAP  ·  BORDE ERP  ·  IDEMPOTENCIA ESTRICTA
-  Ports & Adapters  ·  Outbox  ·  Auditoría append-only
-  Compose local  ·  un contenedor en Render  ·  mismo contrato
+  PHARMA-SAP  ·  ERP EDGE  ·  STRICT IDEMPOTENCY
+  Ports & Adapters  ·  Outbox  ·  Append-only audit
+  Local Compose  ·  one Render container  ·  same contract
 ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-[![Typing SVG](https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=600&size=20&pause=1000&color=18181B&center=true&vCenter=true&width=680&lines=Idempotency-Key+%C2%B7+cero+pedidos+duplicados;Outbox+%2B+Celery+%C2%B7+el+POST+no+espera+a+SAP;Nginx+least_conn+%C2%B7+WireMock+en+la+forma+del+host+real)](https://git.io/typing-svg)
+[![Typing SVG](https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=600&size=20&duration=3000&pause=1000&color=5EEAD4&background=0F172A&center=true&vCenter=true&width=720&height=50&lines=Idempotency-Key+%C2%B7+zero+duplicate+orders;Outbox+%2B+Celery+%C2%B7+POST+does+not+wait+on+SAP;Nginx+least_conn+%C2%B7+WireMock+in+the+real+host+shape)](https://git.io/typing-svg)
 
 <br/>
 
@@ -25,54 +25,54 @@
 
 </div>
 
-Por [Erick Vargas](https://github.com/erickorso) · Live: [pharma-sap.onrender.com](https://pharma-sap.onrender.com)
+By [Erick Vargas](https://github.com/erickorso) · Live: [pharma-sap.onrender.com](https://pharma-sap.onrender.com)
 
-> Laboratorio de borde ERP. El mock habla el contrato de SAP Order Management. El núcleo no importa WireMock.
+> ERP edge lab. The mock speaks the SAP Order Management contract. The core does not import WireMock.
 
 ---
 
-## Qué es
+## What this is
 
-Un `POST /orders` que no puede duplicar un pedido, aunque el cliente reintente, Redis falle o SAP tarde. La API responde `202` y el worker cierra el traslado.
+A `POST /orders` that cannot create the same order twice, even if the client retries, Redis is down, or SAP is slow. The API answers `202`. The worker finishes the transfer.
 
 | | |
 |---|---|
-| **Problema** | Un alta contra un ERP lento. Reintento = pedido duplicado. El `202` no puede esperar al mock. |
-| **Approach** | Puerto `ErpPort`. Idempotencia nuestra (`Idempotency-Key`, índice único). Outbox en el mismo commit. Celery llama a SAP. `audit_logs` rechaza `UPDATE` y `DELETE` con un trigger. |
-| **Dos despliegues** | Compose (Nginx, dos APIs, worker aparte) y un solo contenedor en Render (uvicorn + mock en `127.0.0.1` + Celery). Mismo contrato HTTP. |
-| **Medido** | 11 tests. `sap_order_id` en 4,2 s. `BAD-*` cierra en 1 s. `FAIL-*` (backoff) en 18 s. En Live: `/health`, `422`, `404`, `202` y `409` en `PROCESSING`. |
+| **Problem** | A create against a slow ERP. A retry becomes a duplicate order. The `202` cannot wait on the mock. |
+| **Approach** | An `ErpPort`. Idempotency is ours (`Idempotency-Key`, unique index). The outbox row lands in the same commit. Celery calls SAP. A trigger rejects `UPDATE` and `DELETE` on `audit_logs`. |
+| **Two deploys** | Compose (Nginx, two APIs, a separate worker) and one container on Render (uvicorn + mock on `127.0.0.1` + Celery). Same HTTP contract. |
+| **Measured** | 11 tests. `sap_order_id` in 4.2 s. `BAD-*` closes in 1 s. `FAIL-*` (backoff) in 18 s. On Live: `/health`, `422`, `404`, `202`, and `409` while `PROCESSING`. |
 | **Stack** | FastAPI · SQLAlchemy · Postgres · Redis · Celery · WireMock 3.9 · Nginx |
 
-Notas de diseño: [`CURSOR_PLAN.md`](./CURSOR_PLAN.md).
+Design notes: [`CURSOR_PLAN.md`](./CURSOR_PLAN.md).
 
 ---
 
-## Arquitectura
+## Architecture
 
-La API no habla con SAP. Deja tres filas y responde. El worker es el único que cruza el puerto.
+The API does not talk to SAP. It writes three rows and returns. The worker is the only process that crosses the port.
 
 ```text
-Cliente
+Client
   │  Idempotency-Key + X-Correlation-ID
   ▼
-Nginx :80  least_conn          (en Render: el propio uvicorn)
+Nginx :80  least_conn          (on Render: uvicorn itself)
   │
-  ├─ SETNX  idempo:{key}       Redis. Si cae, manda Postgres
+  ├─ SETNX  idempo:{key}       Redis. If Redis is down, Postgres decides
   ├─ pharma_orders             CREATION_PENDING
   ├─ idempotency_records       PROCESSING
-  └─ order_outbox              mismo commit → 202
+  └─ order_outbox              same commit → 202
         │
         ▼
 Celery
   └─ SapAdapter → WireMock /salesordermanagement/v3/orders
-        503/500/timeout → 2s, 4s, 8s (máx. 3)
-        400 → TRANSFER_FAILED, sin reintento
-        ok  → sap_order_id, displayId, ETag, idempotencia COMPLETED
+        503/500/timeout → 2s, 4s, 8s (max 3)
+        400 → TRANSFER_FAILED, no retry
+        ok  → sap_order_id, displayId, ETag, idempotency COMPLETED
 ```
 
 ```mermaid
 flowchart LR
-  Cliente --> Edge
+  Client --> Edge
   Edge --> API
   API --> Redis
   API --> PG[(Postgres)]
@@ -85,34 +85,34 @@ flowchart LR
   Worker --> Audit[audit_logs]
 ```
 
-| Pieza | Decisión |
+| Piece | Decision |
 |---|---|
-| **Idempotencia** | Nuestra. `PROCESSING` → `409`. `COMPLETED` + mismo cuerpo → replay `202` (`Idempotency-Status: replayed`). Otro cuerpo → `409`. Tope 50 caracteres. La key es el `businessObjectId` de SAP. |
-| **Estados** | Los nuestros viven en Postgres: `CREATION_PENDING` → `IN_TRANSFER` → `TRANSFER_SUCCESSFUL` \| `TRANSFER_FAILED`. SAP crea ya en `IN_TRANSFER`. |
-| **Atajo** | `SETNX` en Redis antes de Postgres. La fila única sigue siendo la garantía. |
-| **Contrato** | Éxito `{success, data, error: null, meta}`. Error `application/problem+json` (RFC 9457) con `code`. El cuerpo de SAP no se filtra. |
-| **Correlación** | `X-Correlation-ID` nace en middleware. Mismo id en el header, en `meta` y en el log. |
-| **Mock** | URL con la forma del host real. Sin `Authorization` → `401 Invalid JWT`. `FAIL-*` → `503`. `BAD-*` → `400`. El día que haya tenant, cambia `SAP_BASE_URL` y el token. |
+| **Idempotency** | Ours. `PROCESSING` → `409`. `COMPLETED` with the same body → replay `202` (`Idempotency-Status: replayed`). A different body → `409`. Max 50 characters. The key is SAP's `businessObjectId`. |
+| **States** | Ours live in Postgres: `CREATION_PENDING` → `IN_TRANSFER` → `TRANSFER_SUCCESSFUL` \| `TRANSFER_FAILED`. SAP creates the order already in `IN_TRANSFER`. |
+| **Fast path** | `SETNX` in Redis before Postgres. The unique row is still the guarantee. |
+| **Contract** | Success `{success, data, error: null, meta}`. Errors are `application/problem+json` (RFC 9457) plus `code`. The SAP body is not forwarded. |
+| **Correlation** | `X-Correlation-ID` is born in middleware. The same id is in the header, in `meta`, and in the log. |
+| **Mock** | URL shaped like the real host. Missing `Authorization` → `401 Invalid JWT`. `FAIL-*` → `503`. `BAD-*` → `400`. A real tenant is a change of `SAP_BASE_URL` and the token. |
 
 ---
 
-## Dos topologías
+## Two topologies
 
-El laboratorio de carga y el servidor público no son el mismo dibujo. El contrato sí.
+The load lab and the public server are different drawings. The contract is the same.
 
 | | Local (`docker compose`, `:80`) | Render free |
 |---|---|---|
-| Entrada | Nginx `least_conn` | Un uvicorn en `$PORT` |
-| API | `backend` + `backend-2` | Un proceso |
-| Worker | Celery, concurrencia 4, contenedor propio | Celery, concurrencia 2, mismo contenedor |
-| SAP | WireMock publicado en `:8080` | WireMock en `127.0.0.1:8080` |
+| Entry | Nginx `least_conn` | One uvicorn on `$PORT` |
+| API | `backend` + `backend-2` | One process |
+| Worker | Celery, concurrency 4, own container | Celery, concurrency 2, same container |
+| SAP | WireMock published on `:8080` | WireMock on `127.0.0.1:8080` |
 | Postgres | `localhost:5432` | `DATABASE_URL` (Neon) |
 | Redis | `localhost:6379` | `REDIS_URL` (Upstash, `rediss://`) |
-| Imagen | `backend/Dockerfile` por servicio | `Dockerfile` + `start.sh` |
+| Image | `backend/Dockerfile` per service | `Dockerfile` + `start.sh` |
 
-`start.sh` levanta uvicorn, espera a que el mock responda y arranca Celery. El mock no tiene puerto público.
+`start.sh` starts uvicorn, waits until the mock answers, then starts Celery. The mock has no public port.
 
-Push a `main` despliega solo (`render.yaml`). No hay GitHub Actions. El plan free duerme el servicio: el primer request tras el idle paga el cold start.
+A push to `main` deploys on its own (`render.yaml`). The free plan sleeps the service: the first request after idle pays the cold start.
 
 ```mermaid
 flowchart TB
@@ -136,40 +136,40 @@ flowchart TB
 
 ## API
 
-| Caso | HTTP | code |
+| Case | HTTP | code |
 |---|---|---|
-| Alta aceptada | 202 | — |
-| Cuerpo inválido | 422 | `1000-VAL` |
-| Key en `PROCESSING`, o mismo key y otro cuerpo | 409 | `1001-409` |
-| Replay (`COMPLETED`, mismo cuerpo) | 202 | header `Idempotency-Status: replayed` |
-| No existe | 404 | `1000-404` |
-| `PATCH` sin `If-Match` | 428 | `1001-428` |
-| `PATCH` con etag distinto | 409 | `1001-409` |
-| No controlado | 500 | `1000-500` (sin stack) |
+| Create accepted | 202 | — |
+| Invalid body | 422 | `1000-VAL` |
+| Key in `PROCESSING`, or same key and a different body | 409 | `1001-409` |
+| Replay (`COMPLETED`, same body) | 202 | header `Idempotency-Status: replayed` |
+| Missing order | 404 | `1000-404` |
+| `PATCH` without `If-Match` | 428 | `1001-428` |
+| `PATCH` with a different etag | 409 | `1001-409` |
+| Unhandled | 500 | `1000-500` (no stack) |
 
-`PATCH /orders/{id}` solo reenvía a SAP si `If-Match` coincide con el etag guardado (`W/"1"` → `W/"2"`).
+`PATCH /orders/{id}` forwards to SAP only when `If-Match` equals the stored etag (`W/"1"` → `W/"2"`).
 
 ---
 
-## Arranque
+## Run
 
 ```bash
 docker compose up --build
 docker compose exec backend pytest
 ```
 
-Cliente en `http://localhost`. Pytest dentro del contenedor de la API.
+The client is `http://localhost`. Pytest runs inside the API container.
 
 ### Env
 
-Sin `DATABASE_URL` y `REDIS_URL` el proceso no arranca. No hay fallback a localhost.
+The process refuses to start without `DATABASE_URL` and `REDIS_URL`. There is no localhost fallback.
 
 | Variable | Local | Render |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://pharma:pharma123@db:5432/pharma_db` | Neon. `sslmode=require` pasa a `ssl`. El host `-pooler` desactiva el statement cache |
+| `DATABASE_URL` | `postgresql+asyncpg://pharma:pharma123@db:5432/pharma_db` | Neon. `sslmode=require` becomes `ssl`. A `-pooler` host disables the statement cache |
 | `REDIS_URL` | `redis://redis:6379/0` | `rediss://…` |
 | `SAP_BASE_URL` | `http://sap-mock:8080/salesordermanagement/v3` | `http://127.0.0.1:8080/salesordermanagement/v3` |
-| `SAP_MOCK_TOKEN` | `Bearer mock-enterprise-jwt-token` | igual, en `render.yaml` |
-| `SAP_RETRY_BASE` / `SAP_MAX_RETRIES` | `2` / `3` | igual |
+| `SAP_MOCK_TOKEN` | `Bearer mock-enterprise-jwt-token` | same, in `render.yaml` |
+| `SAP_RETRY_BASE` / `SAP_MAX_RETRIES` | `2` / `3` | same |
 
-Plantilla: [`.env.example`](./.env.example). En Render, `DATABASE_URL` y `REDIS_URL` van en el dashboard (`sync: false`).
+Template: [`.env.example`](./.env.example). On Render, `DATABASE_URL` and `REDIS_URL` are set in the dashboard (`sync: false`).
