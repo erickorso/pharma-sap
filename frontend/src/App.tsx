@@ -1,4 +1,5 @@
 import { ArchitectureReplay } from "./components/features/ArchitectureReplay";
+import { DatabaseInspector } from "./components/features/DatabaseInspector";
 import { ETagInspector } from "./components/features/ETagInspector";
 import { LoginView } from "./components/features/LoginView";
 import { OrderConsole } from "./components/features/OrderConsole";
@@ -54,6 +55,9 @@ export function App() {
         </div>
         <div className="mt-4">
           <ArchitectureReplay />
+        </div>
+        <div className="mt-4">
+          <DatabaseInspector />
         </div>
       </main>
     </div>

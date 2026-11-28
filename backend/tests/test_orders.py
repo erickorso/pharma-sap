@@ -154,6 +154,30 @@ def test_concurrent_same_key_inserts_one_order() -> None:
     assert orders == 1
 
 
+def test_ledger_reads_only_this_order() -> None:
+    key = f"led-{uuid4().hex[:8]}"
+    with _client() as client:
+        created = client.post("/orders", headers={"Idempotency-Key": key}, json=BODY)
+        assert created.status_code == 202, created.text
+        order_id = created.json()["data"]["order_id"]
+        ledger = client.get(f"/orders/{order_id}/ledger")
+        assert ledger.status_code == 200, ledger.text
+        data = ledger.json()["data"]
+        assert data["pharma_orders"]["status"] == "CREATION_PENDING"
+        assert data["pharma_orders"]["product_sku"] == "PARA-500"
+        assert data["idempotency_records"]["idempotency_key"] == key
+        assert data["idempotency_records"]["status"] == "PROCESSING"
+        assert len(data["idempotency_records"]["request_hash"]) == 64
+        assert data["order_outbox"]["order_id"] == order_id
+        assert data["order_outbox"]["published_at"] is None
+        assert any(row["action"] == "CREATE" for row in data["audit_logs"])
+        missing = client.get(f"/orders/{uuid4()}/ledger")
+        assert missing.status_code == 404
+    with TestClient(app) as anon:
+        denied = anon.get(f"/orders/{order_id}/ledger")
+        assert denied.status_code == 401
+
+
 def test_audit_log_rejects_delete() -> None:
     async def _delete() -> str:
         await engine.dispose()

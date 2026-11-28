@@ -12,7 +12,16 @@ from app.core.exceptions import PharmaError
 from app.idempotency_cache import claim, remember, release
 from app.models.models import AuditLog, IdempotencyRecord, OrderOutbox, PharmaOrder
 from app.relay import enqueue_outbox
-from app.schemas.orders import OrderCreate, OrderPatch, OrderView
+from app.schemas.orders import (
+    LedgerAudit,
+    LedgerIdempotency,
+    LedgerOrder,
+    LedgerOutbox,
+    OrderCreate,
+    OrderLedger,
+    OrderPatch,
+    OrderView,
+)
 
 
 @dataclass(frozen=True)
@@ -306,6 +315,57 @@ async def patch_order(
     )
     await session.commit()
     return _view(order)
+
+
+async def get_ledger(session: AsyncSession, order_id: UUID) -> OrderLedger:
+    order = await session.get(PharmaOrder, order_id)
+    if order is None:
+        raise PharmaError(
+            status_code=404,
+            code="1000-404",
+            title="No encontrado",
+            detail="No hay un pedido con ese id.",
+            type_slug="not-found",
+        )
+    record = await session.scalar(
+        select(IdempotencyRecord).where(IdempotencyRecord.idempotency_key == order.business_object_id)
+    )
+    outbox = await session.scalar(select(OrderOutbox).where(OrderOutbox.order_id == order.id))
+    audits = list(
+        (
+            await session.scalars(
+                select(AuditLog)
+                .where(AuditLog.entity_id == str(order.id))
+                .order_by(AuditLog.timestamp.asc())
+                .limit(12)
+            )
+        ).all()
+    )
+    return OrderLedger(
+        pharma_orders=LedgerOrder(
+            order_id=order.id,
+            customer_cuid=order.customer_cuid,
+            product_sku=order.product_sku,
+            quantity=order.quantity,
+            status=order.status,
+            sap_order_id=order.sap_order_id,
+            etag=order.etag,
+        ),
+        idempotency_records=(
+            None
+            if record is None
+            else LedgerIdempotency(
+                idempotency_key=record.idempotency_key,
+                status=record.status,
+                request_hash=record.request_hash,
+            )
+        ),
+        order_outbox=None if outbox is None else LedgerOutbox(id=outbox.id, order_id=outbox.order_id, published_at=outbox.published_at),
+        audit_logs=[
+            LedgerAudit(action=row.action, actor=row.actor, timestamp=row.timestamp, new_state=row.new_state)
+            for row in audits
+        ],
+    )
 
 
 async def get_order(session: AsyncSession, order_id: UUID) -> OrderView:

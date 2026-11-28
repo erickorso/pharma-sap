@@ -37,6 +37,36 @@ export interface OrderCreated {
   status: string;
 }
 
+export interface LedgerAudit {
+  action: string;
+  actor: string;
+  timestamp: string;
+  new_state: Record<string, unknown> | null;
+}
+
+export interface OrderLedger {
+  pharma_orders: {
+    order_id: string;
+    customer_cuid: string;
+    product_sku: string;
+    quantity: string;
+    status: string;
+    sap_order_id: string | null;
+    etag: string | null;
+  };
+  idempotency_records: {
+    idempotency_key: string;
+    status: string;
+    request_hash: string;
+  } | null;
+  order_outbox: {
+    id: string;
+    order_id: string;
+    published_at: string | null;
+  } | null;
+  audit_logs: LedgerAudit[];
+}
+
 export interface OrderView {
   order_id: string;
   status: string;

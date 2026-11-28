@@ -9,7 +9,7 @@ from app.auth import require_user
 from app.core.responses import correlation_id_from, ok
 from app.database import get_db
 from app.schemas.orders import OrderCreate, OrderPatch
-from app.services.orders import create_order, get_order, patch_order
+from app.services.orders import create_order, get_ledger, get_order, patch_order
 
 router = APIRouter()
 
@@ -44,6 +44,17 @@ async def post_order(
         status_code=outcome.http_status,
         headers=headers,
     )
+
+
+@router.get("/orders/{order_id}/ledger")
+async def read_ledger(
+    request: Request,
+    order_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[dict[str, str], Depends(require_user)],
+) -> JSONResponse:
+    ledger = await get_ledger(session, order_id)
+    return ok(request, ledger.model_dump(mode="json"))
 
 
 @router.get("/orders/{order_id}")

@@ -1,4 +1,4 @@
-import type { OrderCreated, OrderPayload, OrderView } from "../types/order";
+import type { OrderCreated, OrderLedger, OrderPayload, OrderView } from "../types/order";
 import { request } from "./http";
 
 export function createOrder(body: OrderPayload, idempotencyKey: string) {
@@ -10,6 +10,10 @@ export function createOrder(body: OrderPayload, idempotencyKey: string) {
       "X-Actor": "web",
     },
   });
+}
+
+export function getLedger(orderId: string) {
+  return request<OrderLedger>(`/orders/${orderId}/ledger`);
 }
 
 export async function getOrder(orderId: string) {

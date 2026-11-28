@@ -90,6 +90,18 @@ const en = {
   actSapFail: "FAIL waits on the mock and retries with backoff.",
   actSapBad: "BAD is a business reject. No retry.",
   actAudit: "The row closes, the etag is stored, and the audit log appends.",
+  ledgerTitle: "Database",
+  ledgerLede: "The rows this order wrote. Not a dump of the database.",
+  ledgerShow: "Show",
+  ledgerHide: "Hide",
+  ledgerEmpty: "Send an order. This panel then reads only the rows that order wrote.",
+  ledgerPending:
+    "One commit wrote three tables: idempotency_records is {keyStatus}, pharma_orders is {orderStatus}, and order_outbox is queued for Celery. The HTTP thread returned 202 and did not wait on SAP.",
+  ledgerDone:
+    "Celery closed the cycle against the SAP mock. pharma_orders is {orderStatus}, idempotency_records is {keyStatus}, and audit_logs appended a row. A Postgres trigger rejects UPDATE and DELETE on that table.",
+  ledgerFailed:
+    "The worker closed the order as {orderStatus}. pharma_orders and order_outbox were updated, and audit_logs appended the failure. idempotency_records is {keyStatus}.",
+  ledgerNone: "No row for this order.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -183,6 +195,18 @@ const es = {
   actSapFail: "FAIL espera al mock y reintenta con backoff.",
   actSapBad: "BAD es un rechazo de negocio. No hay reintento.",
   actAudit: "La fila se cierra, se guarda el etag y el audit añade una línea.",
+  ledgerTitle: "Base de datos",
+  ledgerLede: "Las filas que escribió este pedido. No es un volcado de la base.",
+  ledgerShow: "Mostrar",
+  ledgerHide: "Ocultar",
+  ledgerEmpty: "Envía un pedido. Este panel lee solo las filas que escribió ese pedido.",
+  ledgerPending:
+    "Un solo commit escribió tres tablas: idempotency_records está en {keyStatus}, pharma_orders en {orderStatus}, y order_outbox quedó en cola para Celery. El hilo HTTP devolvió 202 sin esperar a SAP.",
+  ledgerDone:
+    "Celery cerró el ciclo contra el mock de SAP. pharma_orders está en {orderStatus}, idempotency_records en {keyStatus}, y audit_logs añadió una fila. Un trigger de Postgres rechaza UPDATE y DELETE en esa tabla.",
+  ledgerFailed:
+    "El worker cerró el pedido como {orderStatus}. Se actualizaron pharma_orders y order_outbox, y audit_logs añadió el fallo. idempotency_records está en {keyStatus}.",
+  ledgerNone: "No hay fila para este pedido.",
 } as const satisfies Record<MessageKey, string>;
 
 export const messages = { en, es };
