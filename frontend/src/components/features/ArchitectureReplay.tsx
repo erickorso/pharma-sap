@@ -4,29 +4,30 @@ import { usePipelineReplay } from "../../hooks/usePipelineReplay";
 import type { StepId, TopologyMode, TraceStep } from "../../types/trace";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { PipelineNodeCard } from "../ui/PipelineNodeCard";
+import type { MessageKey } from "../../i18n/messages";
+import { kindSurface, PipelineNodeCard, type BoxKind } from "../ui/PipelineNodeCard";
 
-function layer(id: StepId, topology: TopologyMode, spanish: boolean): { name: string; role: string } {
+function layer(id: StepId, topology: TopologyMode, spanish: boolean): { name: string; role: string; kind: BoxKind } {
   const local = topology === "local";
-  const copy: Record<StepId, { name: string; role: string }> = {
-    client: { name: "Client", role: spanish ? "Navegador" : "Browser" },
+  const copy: Record<StepId, { name: string; role: string; kind: BoxKind }> = {
+    client: { name: "Client", role: spanish ? "Navegador" : "Browser", kind: "client" },
     edge: local
-      ? { name: "Nginx :80", role: spanish ? "Balanceo" : "Load balancer" }
-      : { name: "Cloudflare", role: spanish ? "Borde estático" : "Static edge" },
+      ? { name: "Nginx :80", role: spanish ? "Balanceo" : "Load balancer", kind: "edge" }
+      : { name: "Cloudflare", role: spanish ? "Borde estático" : "Static edge", kind: "edge" },
     api: local
-      ? { name: "API 1 / 2", role: spanish ? "Dos procesos" : "Two processes" }
-      : { name: "Uvicorn", role: spanish ? "Un proceso" : "One process" },
+      ? { name: "API 1 / 2", role: spanish ? "Dos procesos" : "Two processes", kind: "api" }
+      : { name: "Uvicorn", role: spanish ? "Un proceso" : "One process", kind: "api" },
     redis: local
-      ? { name: "Redis", role: "Idempotency" }
-      : { name: "Upstash", role: "Idempotency" },
+      ? { name: "Redis", role: "Idempotency", kind: "data" }
+      : { name: "Upstash", role: "Idempotency", kind: "data" },
     postgres: local
-      ? { name: "Postgres 16", role: spanish ? "Mismo commit" : "Same commit" }
-      : { name: "Neon", role: spanish ? "Mismo commit" : "Same commit" },
+      ? { name: "Postgres 16", role: spanish ? "Mismo commit" : "Same commit", kind: "data" }
+      : { name: "Neon", role: spanish ? "Mismo commit" : "Same commit", kind: "data" },
     worker: local
-      ? { name: "Celery ×4", role: "Worker" }
-      : { name: "Celery ×2", role: "Worker" },
-    sap: { name: "WireMock", role: "SAP" },
-    audit: { name: "audit_logs", role: spanish ? "Solo añade" : "Append only" },
+      ? { name: "Celery ×4", role: "Worker", kind: "worker" }
+      : { name: "Celery ×2", role: "Worker", kind: "worker" },
+    sap: { name: "WireMock", role: "SAP", kind: "external" },
+    audit: { name: "audit_logs", role: spanish ? "Solo añade" : "Append only", kind: "audit" },
   };
   return copy[id];
 }
@@ -41,6 +42,23 @@ const place: Record<StepId, string> = {
   sap: "col-start-7 row-start-5",
   audit: "col-start-5 row-start-7",
 };
+
+const lanes: Array<{ key: MessageKey; at: string }> = [
+  { key: "laneIn", at: "col-start-1 col-span-5 row-start-1" },
+  { key: "laneFast", at: "col-start-7 row-start-1" },
+  { key: "laneCommit", at: "col-start-5 row-start-3" },
+  { key: "laneAfter", at: "col-start-5 col-span-3 row-start-5 row-span-3" },
+];
+
+const legend: Array<{ kind: BoxKind; key: MessageKey }> = [
+  { kind: "client", key: "legendClient" },
+  { kind: "edge", key: "legendEdge" },
+  { kind: "api", key: "legendApi" },
+  { kind: "data", key: "legendData" },
+  { kind: "worker", key: "legendWorker" },
+  { kind: "external", key: "legendSap" },
+  { kind: "audit", key: "legendAudit" },
+];
 
 const links: Array<{ from: StepId; to: StepId; at: string; direction: "right" | "down" }> = [
   { from: "client", to: "edge", at: "col-start-2 row-start-1", direction: "right" },
@@ -156,8 +174,13 @@ export function ArchitectureReplay() {
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
+        <div className="mt-5 overflow-x-auto rounded-card border border-line bg-[#f6f6f7] bg-[linear-gradient(to_right,#e4e4e7_1px,transparent_1px),linear-gradient(to_bottom,#e4e4e7_1px,transparent_1px)] bg-[size:28px_28px] p-4">
           <div className="grid min-w-[760px] grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)_40px_minmax(0,1fr)_40px_minmax(0,1fr)] grid-rows-[auto_32px_auto_32px_auto_32px_auto] items-stretch">
+            {lanes.map((lane) => (
+              <div key={lane.key} className={`pointer-events-none relative z-0 rounded-card border border-dashed border-slate-300 bg-white/75 ${lane.at}`}>
+                <span className="absolute left-2 top-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{t(lane.key)}</span>
+              </div>
+            ))}
             <ol className="contents">
               {replay.steps.map((step, position) => {
                 const box = layer(step.id, replay.topology, spanish);
@@ -167,13 +190,14 @@ export function ArchitectureReplay() {
                     ? t("included")
                     : t("noProbe");
                 return (
-                  <li key={step.id} className={place[step.id]}>
+                  <li key={step.id} className={`relative z-10 flex p-2 pt-5 ${place[step.id]}`}>
                     <PipelineNodeCard
                       index={position + 1}
                       name={box.name}
                       role={box.role}
                       count={countLabel(step, spanish)}
                       timing={step.reached ? timing : t("noProbe")}
+                      kind={box.kind}
                       outcome={step.outcome}
                       reached={step.reached}
                       current={position === replay.cursor}
@@ -188,13 +212,21 @@ export function ArchitectureReplay() {
                 const from = replay.steps.find((step) => step.id === link.from);
                 const to = replay.steps.find((step) => step.id === link.to);
                 return (
-                  <div key={`${link.from}-${link.to}`} className={`flex items-center justify-center ${link.at}`}>
+                  <div key={`${link.from}-${link.to}`} className={`relative z-10 flex items-center justify-center ${link.at}`}>
                     <FlowArrow direction={link.direction} tone={arrowTone(from, to)} />
                   </div>
                 );
               })}
             </div>
           </div>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2" aria-label={t("legend")}>
+            {legend.map((item) => (
+              <li key={item.kind} className="flex items-center gap-2 text-[12px] text-muted">
+                <span className={`h-2.5 w-2.5 rounded-control border-2 ${kindSurface[item.kind]}`} aria-hidden="true" />
+                {t(item.key)}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="mt-4 grid gap-2 border-t border-line pt-4" aria-live="polite">
